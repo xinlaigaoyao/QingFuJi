@@ -1,8 +1,15 @@
 package com.bookkeeping.data.repository
 
 import com.bookkeeping.data.local.AppDatabase
+import com.bookkeeping.data.local.entity.CategoryEntity
 import com.bookkeeping.data.local.entity.TransactionEntity
+import com.bookkeeping.data.model.CategoryExpense
+import com.bookkeeping.data.model.DailyExpense
+import com.bookkeeping.service.NotificationHelper
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.Flow
+import java.text.SimpleDateFormat
+import java.util.*
 
 class TransactionRepository(private val db: AppDatabase) {
     val allTransactions: Flow<List<TransactionEntity>> = db.transactionDao().getAll()
@@ -11,14 +18,80 @@ class TransactionRepository(private val db: AppDatabase) {
         amount: Double, merchant: String, accountType: String = "wechat",
         type: String = "expense", categoryId: Long? = null, note: String = "",
     ): Long {
+        val finalCatId = categoryId ?: autoClassify(merchant)
         val txn = TransactionEntity(
             amount = amount, merchant = merchant, accountType = accountType,
-            type = type, categoryId = categoryId,
+            type = type, categoryId = finalCatId,
             transactionTime = System.currentTimeMillis(), note = note,
         )
-        return db.transactionDao().insert(txn)
+        val id = db.transactionDao().insert(txn)
+        checkBudgets(amount, finalCatId)
+        return id
     }
 
     suspend fun update(txn: TransactionEntity) = db.transactionDao().update(txn)
     suspend fun delete(txn: TransactionEntity) = db.transactionDao().delete(txn)
+    suspend fun getById(id: Long) = db.transactionDao().getById(id)
+
+    suspend fun getMonthlyExpense(month: String) = db.transactionDao().getMonthlyExpense(month)
+    suspend fun getMonthlyIncome(month: String) = db.transactionDao().getMonthlyIncome(month)
+    suspend fun getCategoryExpenses(month: String) = db.transactionDao().getCategoryExpenses(month)
+    suspend fun getDailyExpenses(month: String) = db.transactionDao().getDailyExpenses(month)
+    suspend fun hasTodayRecord() = db.transactionDao().hasTodayRecord()
+    suspend fun search(catId: Long?, kw: String?, min: Double?, max: Double?) =
+        db.transactionDao().search(catId, kw, min, max)
+    suspend fun getByMonth(month: String) = db.transactionDao().getByMonth(month)
+
+    suspend fun reclassify(txnId: Long, newCatId: Long) {
+        val txn = db.transactionDao().getById(txnId) ?: return
+        db.transactionDao().update(txn.copy(categoryId = newCatId))
+        val cat = db.categoryDao().getById(newCatId) ?: return
+        val keywords: MutableList<String> = try {
+            Gson().fromJson(cat.keywords, Array<String>::class.java).toMutableList()
+        } catch (_: Exception) { mutableListOf() }
+        if (txn.merchant.isNotBlank() && txn.merchant !in keywords) {
+            keywords.add(txn.merchant)
+            db.categoryDao().update(cat.copy(keywords = Gson().toJson(keywords)))
+        }
+    }
+
+    private suspend fun autoClassify(merchant: String): Long? {
+        if (merchant.isBlank()) return null
+        val cats = db.categoryDao().getAll()
+        var bestMatch: CategoryEntity? = null
+        var bestLen = 0
+        for (cat in cats) {
+            val keywords: List<String> = try {
+                Gson().fromJson(cat.keywords, Array<String>::class.java).toList()
+            } catch (_: Exception) { emptyList() }
+            for (kw in keywords) {
+                if (kw.isNotBlank() && merchant.contains(kw) && kw.length > bestLen) {
+                    bestMatch = cat; bestLen = kw.length
+                }
+            }
+        }
+        return bestMatch?.id
+    }
+
+    private suspend fun checkBudgets(amount: Double, catId: Long?) {
+        val month = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
+        val totalBudget = db.budgetDao().getMonthlyBudget(month)
+        if (totalBudget != null) {
+            val spent = db.transactionDao().getMonthlyExpense(month)
+            if (spent / totalBudget.amount >= 0.9) {
+                NotificationHelper.sendBudgetAlert(db, "月总预算", totalBudget.amount, spent)
+            }
+        }
+        if (catId != null) {
+            val catBudget = db.budgetDao().getCategoryBudget(month, catId)
+            if (catBudget != null) {
+                val catExpenses = db.transactionDao().getCategoryExpenses(month)
+                val catSpent = catExpenses.find { it.id == catId }?.total ?: 0.0
+                if (catSpent / catBudget.amount >= 0.9) {
+                    val catName = db.categoryDao().getById(catId)?.name ?: "分类"
+                    NotificationHelper.sendBudgetAlert(db, catName, catBudget.amount, catSpent)
+                }
+            }
+        }
+    }
 }
