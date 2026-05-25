@@ -9,3 +9,9 @@ venv/
 env/
 data/
 .env
+node_modules/
+dist/
+*.pyc
+__pycache__/
+data/
+.env
