@@ -11,4 +11,7 @@ class BudgetRepository(private val db: AppDatabase) {
     suspend fun upsert(budget: BudgetEntity) = db.budgetDao().upsert(budget)
     suspend fun delete(budget: BudgetEntity) = db.budgetDao().delete(budget)
     suspend fun getAll() = db.budgetDao().getAll()
+    fun getByBook(bookId: Long, month: String): Flow<List<BudgetEntity>> = db.budgetDao().getByBook(bookId, month)
+
+    suspend fun getMonthlyBudgetByBook(bookId: Long, month: String) = db.budgetDao().getMonthlyBudgetByBook(bookId, month)
 }

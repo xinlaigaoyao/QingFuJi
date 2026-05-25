@@ -17,12 +17,14 @@ class TransactionRepository(private val db: AppDatabase) {
     suspend fun insert(
         amount: Double, merchant: String, accountType: String = "wechat",
         type: String = "expense", categoryId: Long? = null, note: String = "",
+        accountId: Long? = null, bookId: Long? = null,
     ): Long {
         val finalCatId = categoryId ?: autoClassify(merchant)
         val txn = TransactionEntity(
             amount = amount, merchant = merchant, accountType = accountType,
             type = type, categoryId = finalCatId,
             transactionTime = System.currentTimeMillis(), note = note,
+            accountId = accountId, bookId = bookId,
         )
         val id = db.transactionDao().insert(txn)
         checkBudgets(amount, finalCatId)
@@ -41,6 +43,18 @@ class TransactionRepository(private val db: AppDatabase) {
     suspend fun search(catId: Long?, kw: String?, min: Double?, max: Double?) =
         db.transactionDao().search(catId, kw, min, max)
     suspend fun getByMonth(month: String) = db.transactionDao().getByMonth(month)
+    fun getByBook(bookId: Long): Flow<List<TransactionEntity>> = db.transactionDao().getByBook(bookId)
+
+    suspend fun getAccountBalance(accId: Long): Double {
+        val income = db.transactionDao().getAccountIncome(accId)
+        val expense = db.transactionDao().getAccountExpense(accId)
+        val acc = db.accountDao().getById(accId)
+        return (acc?.balance ?: 0.0) + income - expense
+    }
+
+    suspend fun getWeeklyExpenses(start: String, end: String) = db.transactionDao().getWeeklyExpenses(start, end)
+    suspend fun getYearlyExpense(year: String) = db.transactionDao().getYearlyExpense(year)
+    suspend fun getMerchantStats(catId: Long) = db.transactionDao().getMerchantStats(catId)
 
     suspend fun reclassify(txnId: Long, newCatId: Long) {
         val txn = db.transactionDao().getById(txnId) ?: return
