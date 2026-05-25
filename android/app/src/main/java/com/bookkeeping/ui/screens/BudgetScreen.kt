@@ -7,14 +7,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bookkeeping.data.local.AppDatabase
+import com.bookkeeping.data.local.entity.BookEntity
 import com.bookkeeping.data.local.entity.BudgetEntity
 import com.bookkeeping.data.local.entity.CategoryEntity
+import com.bookkeeping.data.repository.BookRepository
 import com.bookkeeping.data.repository.BudgetRepository
 import com.bookkeeping.data.repository.CategoryRepository
 import com.bookkeeping.data.repository.TransactionRepository
@@ -30,9 +33,21 @@ fun BudgetScreen(db: AppDatabase) {
     val budgetRepo = remember { BudgetRepository(db) }
     val txnRepo = remember { TransactionRepository(db) }
     val catRepo = remember { CategoryRepository(db) }
+    val bookRepo = remember { BookRepository(db) }
 
     val currentMonth = remember { SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date()) }
-    val budgets by budgetRepo.getByMonth(currentMonth).collectAsState(initial = emptyList())
+
+    // Book state
+    var books by remember { mutableStateOf<List<BookEntity>>(emptyList()) }
+    var selectedBook by remember { mutableStateOf<BookEntity?>(null) }
+    var bookExpanded by remember { mutableStateOf(false) }
+
+    // Budgets per selected book
+    val budgets by remember(selectedBook) {
+        if (selectedBook != null) budgetRepo.getByBook(selectedBook!!.id, currentMonth)
+        else budgetRepo.getByMonth(currentMonth)
+    }.collectAsState(initial = emptyList())
+
     var monthlyExpense by remember { mutableStateOf(0.0) }
     var cats by remember { mutableStateOf<List<CategoryEntity>>(emptyList()) }
     var categoryExpenses by remember { mutableStateOf<Map<Long, Double>>(emptyMap()) }
@@ -42,14 +57,40 @@ fun BudgetScreen(db: AppDatabase) {
     var editCatId by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(Unit) {
-        monthlyExpense = txnRepo.getMonthlyExpense(currentMonth)
         cats = catRepo.getAll()
+        books = bookRepo.getAll().first()
+        selectedBook = bookRepo.getDefault() ?: books.firstOrNull()
+    }
+
+    // Reload expenses when book or month changes
+    LaunchedEffect(selectedBook, currentMonth) {
+        monthlyExpense = txnRepo.getMonthlyExpense(currentMonth)
         val catExp = txnRepo.getCategoryExpenses(currentMonth)
         categoryExpenses = catExp.filter { it.id != null }.associate { it.id!! to it.total }
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("预算管理") }) }
+        topBar = {
+            TopAppBar(title = {
+                Box {
+                    Row(
+                        modifier = Modifier.clickable { bookExpanded = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("${selectedBook?.icon ?: "\uD83D\uDCD2"} ${selectedBook?.name ?: "预算管理"}")
+                        Text(" ▼", fontSize = 12.sp)
+                    }
+                    DropdownMenu(expanded = bookExpanded, onDismissRequest = { bookExpanded = false }) {
+                        books.forEach { book ->
+                            DropdownMenuItem(
+                                text = { Text("${book.icon} ${book.name}") },
+                                onClick = { selectedBook = book; bookExpanded = false },
+                            )
+                        }
+                    }
+                }
+            })
+        }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding).padding(horizontal = 16.dp),
@@ -57,7 +98,8 @@ fun BudgetScreen(db: AppDatabase) {
         ) {
             // Monthly total budget
             item {
-                val totalBudget = budgets.find { it.categoryId == null }
+                val bookBudget = if (selectedBook != null && selectedBook!!.budget > 0) selectedBook!!.budget else null
+                val totalBudget = bookBudget ?: budgets.find { it.categoryId == null }?.amount
                 Card {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -68,8 +110,8 @@ fun BudgetScreen(db: AppDatabase) {
                             TextButton(onClick = { showTotalDialog = true }) { Text("编辑") }
                         }
                         if (totalBudget != null) {
-                            BudgetProgressBar("月总支出", monthlyExpense, totalBudget.amount)
-                            val remaining = totalBudget.amount - monthlyExpense
+                            BudgetProgressBar("月总支出", monthlyExpense, totalBudget)
+                            val remaining = totalBudget - monthlyExpense
                             Text(
                                 if (remaining > 0) "剩余 ¥${String.format("%.0f", remaining)}"
                                 else "已超支 ¥${String.format("%.0f", -remaining)}",
@@ -164,6 +206,7 @@ fun BudgetScreen(db: AppDatabase) {
                                 BudgetEntity(
                                     categoryId = null, amount = amt,
                                     period = "monthly", month = currentMonth,
+                                    bookId = selectedBook?.id,
                                 )
                             )
                         }
@@ -232,6 +275,7 @@ fun BudgetScreen(db: AppDatabase) {
                                 BudgetEntity(
                                     categoryId = catId, amount = amt,
                                     period = "monthly", month = currentMonth,
+                                    bookId = selectedBook?.id,
                                 )
                             )
                         }
