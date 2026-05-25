@@ -66,11 +66,15 @@ fun AppNavigation(db: AppDatabase) {
                     onNavigateToTemplates = { navController.navigate("templates") },
                     onNavigateToCategories = { navController.navigate("categories") },
                     onNavigateToSearch = { navController.navigate("search") },
+                    onNavigateToAccounts = { navController.navigate("accounts") },
+                    onNavigateToBooks = { navController.navigate("books") },
                 )
             }
             composable("search") { SearchScreen(db = db) }
             composable("categories") { CategoryManageScreen(db = db) }
             composable("templates") { TemplateManageScreen(db = db) }
+            composable("accounts") { AccountManageScreen(db = db) }
+            composable("books") { BookManageScreen(db = db) }
         }
     }
 }
