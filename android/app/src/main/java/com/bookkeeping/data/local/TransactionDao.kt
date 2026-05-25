@@ -2,6 +2,8 @@ package com.bookkeeping.data.local
 
 import androidx.room.*
 import com.bookkeeping.data.local.entity.TransactionEntity
+import com.bookkeeping.data.model.CategoryExpense
+import com.bookkeeping.data.model.DailyExpense
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -17,4 +19,28 @@ interface TransactionDao {
 
     @Delete
     suspend fun delete(txn: TransactionEntity)
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun getById(id: Long): TransactionEntity?
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type='expense' AND strftime('%Y-%m', transaction_time/1000, 'unixepoch') = :month")
+    suspend fun getMonthlyExpense(month: String): Double
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type='income' AND strftime('%Y-%m', transaction_time/1000, 'unixepoch') = :month")
+    suspend fun getMonthlyIncome(month: String): Double
+
+    @Query("SELECT c.id, c.name, c.icon, COALESCE(SUM(t.amount), 0) as total FROM transactions t LEFT JOIN categories c ON t.category_id = c.id WHERE t.type='expense' AND strftime('%Y-%m', t.transaction_time/1000, 'unixepoch') = :month GROUP BY t.category_id ORDER BY total DESC")
+    suspend fun getCategoryExpenses(month: String): List<CategoryExpense>
+
+    @Query("SELECT date(transaction_time/1000, 'unixepoch') as day, COALESCE(SUM(amount), 0) as total FROM transactions WHERE type='expense' AND strftime('%Y-%m', transaction_time/1000, 'unixepoch') = :month GROUP BY day ORDER BY day")
+    suspend fun getDailyExpenses(month: String): List<DailyExpense>
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE date(transaction_time/1000, 'unixepoch') = date('now')")
+    suspend fun hasTodayRecord(): Boolean
+
+    @Query("SELECT * FROM transactions WHERE (:categoryId IS NULL OR category_id = :categoryId) AND (:keyword IS NULL OR merchant LIKE '%' || :keyword || '%' OR note LIKE '%' || :keyword || '%') AND (:minAmount IS NULL OR amount >= :minAmount) AND (:maxAmount IS NULL OR amount <= :maxAmount) ORDER BY transaction_time DESC")
+    suspend fun search(categoryId: Long?, keyword: String?, minAmount: Double?, maxAmount: Double?): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE strftime('%Y-%m', transaction_time/1000, 'unixepoch') = :month ORDER BY transaction_time DESC")
+    suspend fun getByMonth(month: String): List<TransactionEntity>
 }
