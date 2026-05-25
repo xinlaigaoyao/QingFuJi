@@ -32,6 +32,20 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_add_info" />
         </receiver>
 
+        <activity android:name=".ui.quick.QuickAddActivity"
+            android:theme="@style/Theme.Material3.Light.NoActionBar"
+            android:excludeFromRecents="true" />
+
+        <service android:name=".ui.quick.QuickAddTileService"
+            android:icon="@android:drawable/ic_input_add"
+            android:label="记账"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".service.NotificationListener"
             android:exported="true"
@@ -40,5 +54,17 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- FloatingBallService (accessibility) reserved — enable later
+        <service android:name=".service.FloatingBallService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_config" />
+        </service>
+        -->
     </application>
 </manifest>
