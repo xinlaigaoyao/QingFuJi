@@ -22,6 +22,8 @@ fun ProfileScreen(
     onNavigateToTemplates: () -> Unit = {},
     onNavigateToCategories: () -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
+    onNavigateToAccounts: () -> Unit = {},
+    onNavigateToBooks: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -93,6 +95,14 @@ fun ProfileScreen(
                 color = MaterialTheme.colorScheme.primary)
             Card {
                 Column {
+                    TextButton(onClick = onNavigateToAccounts, modifier = Modifier.fillMaxWidth()) {
+                        Text("账户管理 >", modifier = Modifier.fillMaxWidth())
+                    }
+                    HorizontalDivider()
+                    TextButton(onClick = onNavigateToBooks, modifier = Modifier.fillMaxWidth()) {
+                        Text("账本管理 >", modifier = Modifier.fillMaxWidth())
+                    }
+                    HorizontalDivider()
                     TextButton(onClick = onNavigateToTemplates, modifier = Modifier.fillMaxWidth()) {
                         Text("快捷模板管理 >", modifier = Modifier.fillMaxWidth())
                     }
