@@ -23,4 +23,10 @@ interface BudgetDao {
 
     @Query("SELECT * FROM budgets")
     suspend fun getAll(): List<BudgetEntity>
+
+    @Query("SELECT * FROM budgets WHERE book_id = :bookId AND month = :month")
+    fun getByBook(bookId: Long, month: String): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budgets WHERE book_id = :bookId AND month = :month AND category_id IS NULL LIMIT 1")
+    suspend fun getMonthlyBudgetByBook(bookId: Long, month: String): BudgetEntity?
 }

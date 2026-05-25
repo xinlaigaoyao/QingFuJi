@@ -3,6 +3,7 @@ package com.bookkeeping.data.local
 import androidx.room.*
 import com.bookkeeping.data.local.entity.TransactionEntity
 import com.bookkeeping.data.model.CategoryExpense
+import com.bookkeeping.data.model.MerchantStat
 import com.bookkeeping.data.model.DailyExpense
 import kotlinx.coroutines.flow.Flow
 
@@ -43,4 +44,22 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE strftime('%Y-%m', transaction_time/1000, 'unixepoch') = :month ORDER BY transaction_time DESC")
     suspend fun getByMonth(month: String): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE book_id = :bookId ORDER BY transaction_time DESC")
+    fun getByBook(bookId: Long): Flow<List<TransactionEntity>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = :accId AND type = 'expense'")
+    suspend fun getAccountExpense(accId: Long): Double
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = :accId AND type = 'income'")
+    suspend fun getAccountIncome(accId: Long): Double
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type='expense' AND strftime('%Y', transaction_time/1000, 'unixepoch') = :year")
+    suspend fun getYearlyExpense(year: String): Double
+
+    @Query("SELECT merchant, AVG(amount) as avgAmount, COUNT(*) as cnt FROM transactions WHERE type='expense' AND category_id = :catId GROUP BY merchant ORDER BY avgAmount DESC")
+    suspend fun getMerchantStats(catId: Long): List<MerchantStat>
+
+    @Query("SELECT * FROM transactions WHERE book_id = :bookId AND strftime('%Y-%m', transaction_time/1000, 'unixepoch') = :month ORDER BY transaction_time DESC")
+    suspend fun getByBookAndMonth(bookId: Long, month: String): List<TransactionEntity>
 }

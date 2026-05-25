@@ -9,6 +9,8 @@ data class TransactionEntity(
     val merchant: String = "",
     @ColumnInfo(name = "category_id") val categoryId: Long? = null,
     @ColumnInfo(name = "account_type") val accountType: String = "wechat",
+    @ColumnInfo(name = "account_id") val accountId: Long? = null,
+    @ColumnInfo(name = "book_id") val bookId: Long? = null,
     val type: String = "expense",
     @ColumnInfo(name = "transaction_time") val transactionTime: Long,
     val note: String = "",

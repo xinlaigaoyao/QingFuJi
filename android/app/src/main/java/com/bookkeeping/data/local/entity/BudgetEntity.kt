@@ -9,4 +9,5 @@ data class BudgetEntity(
     val amount: Double,
     val period: String = "monthly",
     val month: String,
+    @ColumnInfo(name = "book_id") val bookId: Long? = null,
 )
