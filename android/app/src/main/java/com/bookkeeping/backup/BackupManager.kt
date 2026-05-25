@@ -26,6 +26,8 @@ object BackupManager {
                 categories = db.categoryDao().getAll(),
                 budgets = db.budgetDao().getAll(),
                 templates = emptyList(),
+                accounts = kotlinx.coroutines.flow.first(db.accountDao().getAll()),
+                books = kotlinx.coroutines.flow.first(db.bookDao().getAll()),
             )
             val json = gson.toJson(data)
             context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
@@ -59,6 +61,12 @@ object BackupManager {
             for (b in data.budgets) {
                 db.budgetDao().upsert(b)
                 count++
+            }
+            for (acc in data.accounts) {
+                if (db.accountDao().getById(acc.id) == null) { db.accountDao().insert(acc); count++ }
+            }
+            for (bk in data.books) {
+                if (db.bookDao().getById(bk.id) == null) { db.bookDao().insert(bk); count++ }
             }
             count
         } catch (e: Exception) {

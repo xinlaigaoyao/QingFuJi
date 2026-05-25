@@ -9,4 +9,6 @@ data class BackupData(
     val categories: List<CategoryEntity> = emptyList(),
     val budgets: List<BudgetEntity> = emptyList(),
     val templates: List<QuickTemplateEntity> = emptyList(),
+    val accounts: List<AccountEntity> = emptyList(),
+    val books: List<BookEntity> = emptyList(),
 )
