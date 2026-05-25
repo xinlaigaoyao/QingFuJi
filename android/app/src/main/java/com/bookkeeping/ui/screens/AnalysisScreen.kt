@@ -12,13 +12,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bookkeeping.data.local.AppDatabase
 import com.bookkeeping.data.local.entity.TransactionEntity
-import com.bookkeeping.data.model.CategoryExpense
-import com.bookkeeping.data.model.DailyExpense
+import com.bookkeeping.data.model.*
 import com.bookkeeping.data.repository.TransactionRepository
-import com.bookkeeping.ui.components.CalendarHeatmap
-import com.bookkeeping.ui.components.ChartColors
-import com.bookkeeping.ui.components.DonutChart
-import com.bookkeeping.ui.components.TransactionItem
+import com.bookkeeping.ui.components.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -30,15 +26,33 @@ fun AnalysisScreen(db: AppDatabase) {
     val txnRepo = remember { TransactionRepository(db) }
 
     val sdf = remember { SimpleDateFormat("yyyy-MM", Locale.getDefault()) }
+    val daySdf = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
     var currentMonth by remember { mutableStateOf(sdf.format(Date())) }
+    var selectedTab by remember { mutableStateOf(1) } // 0=Week, 1=Month, 2=Year
+
+    // Month data
     var categoryExpenses by remember { mutableStateOf<List<CategoryExpense>>(emptyList()) }
     var dailyExpenses by remember { mutableStateOf<List<DailyExpense>>(emptyList()) }
     var monthlyExpense by remember { mutableStateOf(0.0) }
     var prevMonthExpense by remember { mutableStateOf(0.0) }
+
+    // Week data
+    var weekData by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
+    var weekAvg by remember { mutableStateOf(0.0) }
+
+    // Year data
+    val currentYear = remember { SimpleDateFormat("yyyy", Locale.getDefault()).format(Date()) }
+    var yearData by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
+    var yearAvg by remember { mutableStateOf(0.0) }
+
+    // Insights
+    var insights by remember { mutableStateOf<List<SpendingInsight>>(emptyList()) }
+
+    // Day detail dialog
     var showDayDialog by remember { mutableStateOf<String?>(null) }
     var dayTransactions by remember { mutableStateOf<List<TransactionEntity>>(emptyList()) }
 
-    fun loadData(month: String) {
+    fun loadMonthData(month: String) {
         scope.launch {
             categoryExpenses = txnRepo.getCategoryExpenses(month)
             dailyExpenses = txnRepo.getDailyExpenses(month)
@@ -47,12 +61,97 @@ fun AnalysisScreen(db: AppDatabase) {
             val cal = Calendar.getInstance()
             cal.time = sdf.parse(month)!!
             cal.add(Calendar.MONTH, -1)
-            val prevMonth = sdf.format(cal.time)
-            prevMonthExpense = txnRepo.getMonthlyExpense(prevMonth)
+            prevMonthExpense = txnRepo.getMonthlyExpense(sdf.format(cal.time))
+
+            computeInsights(month)
         }
     }
 
-    LaunchedEffect(currentMonth) { loadData(currentMonth) }
+    fun loadWeekData() {
+        scope.launch {
+            val cal = Calendar.getInstance()
+            cal.time = sdf.parse(currentMonth)!!
+            cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+            val start = daySdf.format(cal.time)
+            cal.add(Calendar.DAY_OF_MONTH, 6)
+            val end = daySdf.format(cal.time)
+            val expenses = txnRepo.getWeeklyExpenses(start, end)
+            val days = listOf("一","二","三","四","五","六","日")
+            val map = expenses.associateBy { it.day }
+            val cal2 = Calendar.getInstance()
+            cal2.time = daySdf.parse(start)!!
+            weekData = days.mapIndexed { i, label ->
+                cal2.time = daySdf.parse(start)!!
+                cal2.add(Calendar.DAY_OF_MONTH, i)
+                val d = daySdf.format(cal2.time)
+                val v = map[d]?.total ?: 0.0
+                Pair(label, v)
+            }
+            weekAvg = weekData.sumOf { it.second } / maxOf(weekData.size, 1)
+        }
+    }
+
+    fun loadYearData() {
+        scope.launch {
+            val expenses = mutableListOf<Pair<String, Double>>()
+            for (m in 1..12) {
+                val month = String.format("%s-%02d", currentYear, m)
+                expenses.add(Pair("${m}月", txnRepo.getMonthlyExpense(month)))
+            }
+            yearData = expenses
+            yearAvg = expenses.sumOf { it.second } / 12.0
+        }
+    }
+
+    fun computeInsights(month: String) {
+        scope.launch {
+            val items = mutableListOf<SpendingInsight>()
+            val catExp = txnRepo.getCategoryExpenses(month)
+            // Find category with significant growth vs previous month
+            val cal = Calendar.getInstance()
+            cal.time = sdf.parse(month)!!
+            cal.add(Calendar.MONTH, -1)
+            val prevMonth = sdf.format(cal.time)
+            val prevCatExp = txnRepo.getCategoryExpenses(prevMonth).associateBy { it.id }
+
+            for (cat in catExp) {
+                val prev = prevCatExp[cat.id]?.total ?: 0.0
+                if (prev > 0 && cat.total > prev * 1.3 && cat.total - prev > 50) {
+                    val name = cat.name ?: "未分类"
+                    val diff = cat.total - prev
+                    items.add(SpendingInsight(
+                        type = "anomaly",
+                        title = "$name 支出增长",
+                        body = "比上月多花了 ¥${String.format("%.0f", diff)}，增长 ${String.format("%.0f", (cat.total/prev - 1) * 100)}%"
+                    ))
+                }
+                // Merchant premium check
+                if (cat.id != null) {
+                    val stats = txnRepo.getMerchantStats(cat.id!!)
+                    if (stats.size >= 2) {
+                        val avgAll = stats.sumOf { it.avgAmount * it.cnt } / maxOf(stats.sumOf { it.cnt }, 1)
+                        for (s in stats) {
+                            if (s.avgAmount > avgAll * 2 && s.cnt >= 2) {
+                                items.add(SpendingInsight(
+                                    type = "merchant",
+                                    title = "${s.merchant} 消费偏高",
+                                    body = "笔均 ¥${String.format("%.0f", s.avgAmount)}，是同类平均的 ${String.format("%.1f", s.avgAmount / avgAll)} 倍"
+                                ))
+                            }
+                        }
+                    }
+                }
+            }
+            // Take top 3 insights
+            insights = items.take(3)
+        }
+    }
+
+    LaunchedEffect(currentMonth) {
+        loadMonthData(currentMonth)
+        loadWeekData()
+        loadYearData()
+    }
 
     Scaffold(
         topBar = {
@@ -79,91 +178,121 @@ fun AnalysisScreen(db: AppDatabase) {
             modifier = Modifier.padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Donut chart + category list
+            // Tab row
             item {
-                Card {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("分类占比", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            DonutChart(data = categoryExpenses, size = 150f)
-                            Column(modifier = Modifier.padding(start = 12.dp)) {
-                                categoryExpenses.take(6).forEachIndexed { i, cat ->
-                                    Row(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Surface(
-                                            modifier = Modifier.size(8.dp),
-                                            shape = CircleShape,
-                                            color = ChartColors[i % ChartColors.size],
-                                        ) {}
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "${cat.icon ?: ""} ${cat.name ?: "未分类"} ¥${String.format("%.0f", cat.total)}",
-                                            fontSize = 12.sp,
-                                        )
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("周") })
+                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("月") })
+                    Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("年") })
+                }
+            }
+
+            when (selectedTab) {
+                0 -> {
+                    item {
+                        Card {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("本周支出", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                BarChart(data = weekData, height = 140f)
+                                Spacer(Modifier.height(4.dp))
+                                Text("日均 ¥${String.format("%.0f", weekAvg)}", fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                1 -> {
+                    item {
+                        Card {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("分类占比", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                                    DonutChart(data = categoryExpenses, size = 150f)
+                                    Column(modifier = Modifier.padding(start = 12.dp)) {
+                                        categoryExpenses.take(6).forEachIndexed { i, cat ->
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Surface(modifier = Modifier.size(8.dp), shape = CircleShape,
+                                                    color = ChartColors[i % ChartColors.size]) {}
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("${cat.icon ?: ""} ${cat.name ?: "未分类"} ¥${String.format("%.0f", cat.total)}", fontSize = 12.sp)
+                                            }
+                                        }
                                     }
                                 }
+                            }
+                        }
+                    }
+                    item {
+                        Card {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("月度对比", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                val prevMonthStr = run {
+                                    val cal = Calendar.getInstance()
+                                    cal.time = sdf.parse(currentMonth)!!
+                                    cal.add(Calendar.MONTH, -1)
+                                    sdf.format(cal.time)
+                                }
+                                val diff = monthlyExpense - prevMonthExpense
+                                val pctChange = if (prevMonthExpense > 0) (diff / prevMonthExpense * 100) else 0.0
+                                Text("$prevMonthStr  ¥${String.format("%.2f", prevMonthExpense)}", fontSize = 13.sp)
+                                Text("$currentMonth  ¥${String.format("%.2f", monthlyExpense)}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (diff >= 0) "↑ +¥${String.format("%.2f", diff)} (${String.format("%.0f", pctChange)}%)"
+                                    else "↓ -¥${String.format("%.2f", -diff)} (${String.format("%.0f", -pctChange)}%)",
+                                    fontSize = 12.sp,
+                                    color = if (diff > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                    }
+                    item {
+                        Card {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("账单日历", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                CalendarHeatmap(month = currentMonth, dailyExpenses = dailyExpenses,
+                                    onDayClick = { day ->
+                                        scope.launch {
+                                            dayTransactions = txnRepo.search(null, null, null, null)
+                                                .filter { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(it.transactionTime)) == day }
+                                            showDayDialog = day
+                                        }
+                                    })
+                            }
+                        }
+                    }
+                }
+                2 -> {
+                    item {
+                        Card {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("${currentYear}年支出", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                BarChart(data = yearData, height = 140f)
+                                Spacer(Modifier.height(4.dp))
+                                Text("月均 ¥${String.format("%.0f", yearAvg)}", fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
             }
 
-            // Month-over-month
-            item {
-                Card {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("月度对比", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        val prevMonthStr = run {
-                            val cal = Calendar.getInstance()
-                            cal.time = sdf.parse(currentMonth)!!
-                            cal.add(Calendar.MONTH, -1)
-                            sdf.format(cal.time)
-                        }
-                        val diff = monthlyExpense - prevMonthExpense
-                        val pctChange = if (prevMonthExpense > 0) (diff / prevMonthExpense * 100) else 0.0
-
-                        Text("$prevMonthStr  ¥${String.format("%.2f", prevMonthExpense)}", fontSize = 13.sp)
-                        Spacer(Modifier.height(4.dp))
-                        Text("$currentMonth  ¥${String.format("%.2f", monthlyExpense)}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (diff >= 0) "↑ +¥${String.format("%.2f", diff)} (${String.format("%.0f", pctChange)}%)"
-                            else "↓ -¥${String.format("%.2f", -diff)} (${String.format("%.0f", -pctChange)}%)",
-                            fontSize = 12.sp,
-                            color = if (diff > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-                        )
-                    }
+            // Insights
+            if (insights.isNotEmpty()) {
+                item {
+                    Text("智能洞察", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
+                items(insights) { insight -> InsightCard(insight) }
             }
 
-            // Calendar heatmap
-            item {
-                Card {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("账单日历", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        CalendarHeatmap(
-                            month = currentMonth,
-                            dailyExpenses = dailyExpenses,
-                            onDayClick = { day ->
-                                scope.launch {
-                                    dayTransactions = txnRepo.search(null, null, null, null)
-                                        .filter {
-                                            val d = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                                                .format(Date(it.transactionTime))
-                                            d == day
-                                        }
-                                    showDayDialog = day
-                                }
-                            },
-                        )
+            // Category ranking (shared across all tabs)
+            if (categoryExpenses.isNotEmpty()) {
+                item { Text("分类排行", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                items(categoryExpenses) { cat ->
+                    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${cat.icon ?: ""} ${cat.name ?: "未分类"}")
+                            Text("¥${String.format("%.0f", cat.total)}", fontWeight = FontWeight.Medium)
+                        }
                     }
                 }
             }
@@ -172,7 +301,6 @@ fun AnalysisScreen(db: AppDatabase) {
         }
     }
 
-    // Day detail dialog
     if (showDayDialog != null) {
         AlertDialog(
             onDismissRequest = { showDayDialog = null },
