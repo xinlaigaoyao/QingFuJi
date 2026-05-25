@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import engine, Base
+import app.models  # ensure all models are registered on Base
 
 
 @asynccontextmanager
@@ -26,9 +27,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from app.routers import categories
+from app.routers import categories, transactions, budgets, analysis
 
 app.include_router(categories.router, prefix="/api", tags=["categories"])
+app.include_router(transactions.router, prefix="/api", tags=["transactions"])
+app.include_router(budgets.router, prefix="/api", tags=["budgets"])
+app.include_router(analysis.router, prefix="/api", tags=["analysis"])
 
 
 @app.get("/api/health")
