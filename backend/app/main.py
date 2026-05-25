@@ -26,7 +26,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 路由在各 Task 中逐步注册
+from app.routers import categories
+
+app.include_router(categories.router, prefix="/api", tags=["categories"])
 
 
 @app.get("/api/health")
