@@ -18,6 +18,20 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".widget.ExpenseWidgetProvider" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_expense_info" />
+        </receiver>
+
+        <receiver android:name=".widget.QuickAddWidgetProvider" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_add_info" />
+        </receiver>
+
         <service
             android:name=".service.NotificationListener"
             android:exported="true"

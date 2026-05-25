@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="8dp"
+    android:background="@android:color/white">
+    <TextView android:id="@+id/tv_today" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="今日 ¥0.00" android:textSize="14sp" android:textColor="#333333" />
+    <TextView android:id="@+id/tv_month" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="本月 ¥0.00" android:textSize="12sp" android:textColor="#888888" />
+</LinearLayout>
