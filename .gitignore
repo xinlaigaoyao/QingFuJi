@@ -7,11 +7,11 @@ build/
 .venv/
 venv/
 env/
-data/
+/data/
 .env
 node_modules/
 dist/
 *.pyc
 __pycache__/
-data/
+/data/
 .env
