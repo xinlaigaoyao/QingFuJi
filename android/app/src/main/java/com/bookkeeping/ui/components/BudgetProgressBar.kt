@@ -33,7 +33,7 @@ fun BudgetProgressBar(label: String, spent: Double, budget: Double, modifier: Mo
             Spacer(Modifier.height(4.dp))
         }
         LinearProgressIndicator(
-            progress = { pct.coerceAtMost(1.0).toFloat() },
+            progress = pct.coerceAtMost(1.0).toFloat(),
             modifier = Modifier.fillMaxWidth().height(8.dp),
             color = color,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,

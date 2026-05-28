@@ -24,6 +24,7 @@ import com.bookkeeping.data.local.entity.CategoryEntity
 import com.bookkeeping.data.local.entity.TransactionEntity
 import com.bookkeeping.data.repository.*
 import com.bookkeeping.ui.components.TransactionItem
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*

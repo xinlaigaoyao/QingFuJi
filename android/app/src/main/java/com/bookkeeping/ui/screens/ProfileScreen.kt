@@ -80,7 +80,7 @@ fun ProfileScreen(
                         onClick = { exportLauncher.launch("bookkeeping_backup.json") },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("📤 导出备份", modifier = Modifier.fillMaxWidth()) }
-                    HorizontalDivider()
+                    Divider()
                     TextButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
                         modifier = Modifier.fillMaxWidth(),
@@ -98,19 +98,19 @@ fun ProfileScreen(
                     TextButton(onClick = onNavigateToAccounts, modifier = Modifier.fillMaxWidth()) {
                         Text("账户管理 >", modifier = Modifier.fillMaxWidth())
                     }
-                    HorizontalDivider()
+                    Divider()
                     TextButton(onClick = onNavigateToBooks, modifier = Modifier.fillMaxWidth()) {
                         Text("账本管理 >", modifier = Modifier.fillMaxWidth())
                     }
-                    HorizontalDivider()
+                    Divider()
                     TextButton(onClick = onNavigateToTemplates, modifier = Modifier.fillMaxWidth()) {
                         Text("快捷模板管理 >", modifier = Modifier.fillMaxWidth())
                     }
-                    HorizontalDivider()
+                    Divider()
                     TextButton(onClick = onNavigateToCategories, modifier = Modifier.fillMaxWidth()) {
                         Text("分类管理 >", modifier = Modifier.fillMaxWidth())
                     }
-                    HorizontalDivider()
+                    Divider()
                     TextButton(onClick = onNavigateToSearch, modifier = Modifier.fillMaxWidth()) {
                         Text("搜索筛选 >", modifier = Modifier.fillMaxWidth())
                     }
@@ -131,7 +131,7 @@ fun ProfileScreen(
                         Text("每晚 9:00 记账提醒", modifier = Modifier.weight(1f))
                         Switch(checked = remindEnabled, onCheckedChange = { remindEnabled = it })
                     }
-                    HorizontalDivider()
+                    Divider()
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,

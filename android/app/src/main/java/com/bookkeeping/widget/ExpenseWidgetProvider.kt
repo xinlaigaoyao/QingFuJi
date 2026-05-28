@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import com.bookkeeping.MainActivity
+import com.bookkeeping.R
 import com.bookkeeping.data.local.AppDatabase
 import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat

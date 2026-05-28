@@ -22,6 +22,7 @@ import com.bookkeeping.data.repository.BudgetRepository
 import com.bookkeeping.data.repository.CategoryRepository
 import com.bookkeeping.data.repository.TransactionRepository
 import com.bookkeeping.ui.components.BudgetProgressBar
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*

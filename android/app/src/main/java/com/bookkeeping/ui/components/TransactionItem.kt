@@ -13,6 +13,7 @@ import com.bookkeeping.data.local.entity.TransactionEntity
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionItem(txn: TransactionEntity, onClick: (() -> Unit)? = null) {
     val sdf = remember { SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()) }
