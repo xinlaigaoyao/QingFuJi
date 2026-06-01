@@ -52,7 +52,7 @@ fun TemplateManageScreen(db: AppDatabase) {
         }
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).padding(16.dp)) {
-            items(templates) { tpl ->
+            items(templates, key = { it.id }) { tpl ->
                 val cat = cats.find { it.id == tpl.categoryId }
                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(

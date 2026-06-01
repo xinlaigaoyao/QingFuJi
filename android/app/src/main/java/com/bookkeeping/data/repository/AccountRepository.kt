@@ -20,6 +20,8 @@ class AccountRepository(private val db: AppDatabase) {
 
     suspend fun calibrate(accId: Long, realBalance: Double) {
         val acc = db.accountDao().getById(accId) ?: return
-        db.accountDao().update(acc.copy(balance = realBalance))
+        val currentCalc = getBalance(accId)
+        val adjustment = realBalance - currentCalc
+        db.accountDao().update(acc.copy(balance = acc.balance + adjustment))
     }
 }

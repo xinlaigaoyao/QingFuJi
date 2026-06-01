@@ -12,7 +12,21 @@ import androidx.compose.ui.unit.sp
 import com.bookkeeping.data.local.AppDatabase
 import com.bookkeeping.data.local.entity.CategoryEntity
 import com.bookkeeping.data.repository.CategoryRepository
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.launch
+
+private fun fromJsonArray(json: String): String {
+    return try {
+        val arr = Gson().fromJson<List<String>>(json, object : TypeToken<List<String>>() {}.type)
+        arr.joinToString(", ")
+    } catch (_: Exception) { json.replace("[", "").replace("]", "").replace("\"", "") }
+}
+
+private fun toJsonArray(text: String): String {
+    val items = text.split(",", "，").map { it.trim().replace("\"", "") }.filter { it.isNotBlank() }
+    return Gson().toJson(items)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,7 +56,7 @@ fun CategoryManageScreen(db: AppDatabase) {
         }
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).padding(16.dp)) {
-            items(cats) { cat ->
+            items(cats, key = { it.id }) { cat ->
                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(
                         modifier = Modifier.padding(12.dp).fillMaxWidth(),
@@ -50,13 +64,14 @@ fun CategoryManageScreen(db: AppDatabase) {
                     ) {
                         Column {
                             Text("${cat.icon} ${cat.name}", fontWeight = FontWeight.Medium)
-                            Text("关键词: ${cat.keywords}", fontSize = 12.sp,
+                            val displayKeywords = fromJsonArray(cat.keywords)
+                            Text("关键词: $displayKeywords", fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Row {
                             TextButton(onClick = {
                                 editCat = cat; editName = cat.name; editIcon = cat.icon
-                                editKeywords = cat.keywords; showDialog = true
+                                editKeywords = fromJsonArray(cat.keywords); showDialog = true
                             }) { Text("编辑") }
                             if (!cat.isSystem) {
                                 TextButton(onClick = {
@@ -80,19 +95,20 @@ fun CategoryManageScreen(db: AppDatabase) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = editIcon, onValueChange = { editIcon = it }, label = { Text("图标 (emoji)") })
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = editKeywords, onValueChange = { editKeywords = it }, label = { Text("关键词 (JSON数组)") })
+                    OutlinedTextField(value = editKeywords, onValueChange = { editKeywords = it }, label = { Text("关键词 (逗号分隔)") })
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
+                        val jsonKeywords = toJsonArray(editKeywords)
                         if (editCat != null) {
-                            catRepo.update(editCat!!.copy(name = editName, icon = editIcon, keywords = editKeywords))
+                            catRepo.update(editCat!!.copy(name = editName, icon = editIcon, keywords = jsonKeywords))
                         } else {
                             val maxId = catRepo.getMaxId() ?: 100
                             catRepo.insert(CategoryEntity(
                                 id = maxId + 1, name = editName, icon = editIcon,
-                                keywords = editKeywords, isSystem = false, sortOrder = 99,
+                                keywords = jsonKeywords, isSystem = false, sortOrder = 99,
                             ))
                         }
                         cats = catRepo.getAll(); showDialog = false

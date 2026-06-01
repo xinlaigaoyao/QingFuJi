@@ -91,7 +91,7 @@ fun SearchScreen(db: AppDatabase) {
             Spacer(Modifier.height(12.dp))
             Text("${results.size} 条结果")
             Spacer(Modifier.height(4.dp))
-            LazyColumn { items(results) { txn -> TransactionItem(txn) } }
+            LazyColumn { items(results, key = { it.id }) { txn -> TransactionItem(txn) } }
         }
     }
 }

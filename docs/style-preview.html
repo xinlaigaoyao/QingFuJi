@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AAA记账 - 风格预览</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #e8e8e8; padding: 20px; }
+  h1 { text-align: center; margin-bottom: 8px; font-size: 24px; color: #333; }
+  .subtitle { text-align: center; margin-bottom: 28px; color: #888; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 1200px; margin: 0 auto; }
+  .card { border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.10); cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 8px 36px rgba(0,0,0,0.14); }
+  .card.selected { outline: 4px solid #0984E3; outline-offset: 2px; border-radius: 18px; }
+  .card-label { padding: 14px 16px; font-size: 16px; font-weight: 700; text-align: center; }
+  .card-desc { padding: 0 16px 14px; font-size: 13px; color: #666; text-align: center; line-height: 1.6; }
+  .phone { width: 100%; aspect-ratio: 9/16; position: relative; overflow: hidden; }
+  .btn-bar { text-align: center; margin-top: 32px; }
+  .btn { padding: 12px 40px; border-radius: 10px; border: none; font-size: 16px; font-weight: 600; cursor: pointer; background: #0984E3; color: #fff; }
+  .btn:hover { background: #0773c5; }
+
+  /* ===== Style A: 温馨亲切 ===== */
+  .style-a { background: #FEF9F0; }
+  .style-a .phone { background: linear-gradient(180deg, #FFF5E8 0%, #FFFDF9 100%); }
+  .style-a .statusbar { background: #F8E5D0; height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 11px; color: #8B6F4E; }
+  .style-a .header { padding: 16px 16px 8px; display: flex; justify-content: space-between; align-items: center; }
+  .style-a .header-avatar { width: 36px; height: 36px; border-radius: 50%; background: #F5D5B8; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .style-a .header-title { font-size: 18px; font-weight: 600; color: #6B4C2E; }
+  .style-a .header-sub { font-size: 12px; color: #B8977E; }
+  .style-a .balance-card { margin: 12px 14px; padding: 20px 18px; border-radius: 20px; background: linear-gradient(135deg, #F2A65A 0%, #E8894B 100%); color: #fff; }
+  .style-a .balance-label { font-size: 12px; opacity: 0.85; }
+  .style-a .balance-amount { font-size: 32px; font-weight: 700; margin: 4px 0; }
+  .style-a .balance-daily { font-size: 12px; background: rgba(255,255,255,0.22); display: inline-block; padding: 4px 10px; border-radius: 10px; }
+  .style-a .quick-row { display: flex; gap: 10px; padding: 4px 14px; overflow-x: auto; }
+  .style-a .quick-chip { padding: 10px 16px; border-radius: 24px; background: #FFF; border: 1.5px solid #F0DCC8; font-size: 13px; white-space: nowrap; color: #8B6F4E; }
+  .style-a .quick-chip .emoji { margin-right: 4px; }
+  .style-a .txn-list { margin: 10px 14px; }
+  .style-a .txn-date { font-size: 12px; color: #C4A88B; margin-bottom: 6px; font-weight: 600; }
+  .style-a .txn-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #F5EDE3; }
+  .style-a .txn-icon { width: 38px; height: 38px; border-radius: 12px; background: #FDF3E5; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-right: 12px; }
+  .style-a .txn-info { flex: 1; }
+  .style-a .txn-name { font-size: 14px; color: #5C3D22; font-weight: 500; }
+  .style-a .txn-time { font-size: 11px; color: #B8977E; }
+  .style-a .txn-amount { font-size: 15px; font-weight: 600; color: #E8894B; }
+  .style-a .fab { position: absolute; bottom: 20px; right: 20px; width: 52px; height: 52px; border-radius: 50%; background: #E8894B; color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(232,137,75,0.4); }
+
+  /* ===== Style B: 简约专业 ===== */
+  .style-b { background: #F0F0F0; }
+  .style-b .phone { background: #FAFBFC; }
+  .style-b .statusbar { background: #FAFBFC; height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 11px; color: #555; }
+  .style-b .header { padding: 12px 16px 4px; display: flex; justify-content: space-between; align-items: center; }
+  .style-b .header-title { font-size: 22px; font-weight: 300; color: #1A1A1A; letter-spacing: -0.5px; }
+  .style-b .header-sub { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 1px; }
+  .style-b .balance-card { margin: 14px 16px; padding: 24px 20px; border-radius: 8px; background: #1A1A1A; color: #fff; }
+  .style-b .balance-label { font-size: 10px; opacity: 0.5; text-transform: uppercase; letter-spacing: 2px; }
+  .style-b .balance-amount { font-size: 36px; font-weight: 200; margin: 6px 0; letter-spacing: -1px; }
+  .style-b .balance-daily { font-size: 11px; opacity: 0.5; }
+  .style-b .quick-row { display: flex; gap: 1px; padding: 0 16px; background: #E8EAED; border-radius: 6px; margin: 12px 16px; }
+  .style-b .quick-chip { flex: 1; padding: 10px 8px; background: #FAFBFC; font-size: 11px; text-align: center; color: #555; }
+  .style-b .txn-list { margin: 10px 16px; }
+  .style-b .txn-date { font-size: 10px; color: #BBB; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+  .style-b .txn-row { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #F0F0F0; }
+  .style-b .txn-icon { width: 32px; height: 32px; border-radius: 4px; background: #F0F0F0; display: flex; align-items: center; justify-content: center; font-size: 14px; margin-right: 12px; }
+  .style-b .txn-info { flex: 1; }
+  .style-b .txn-name { font-size: 13px; color: #333; }
+  .style-b .txn-time { font-size: 10px; color: #BBB; }
+  .style-b .txn-amount { font-size: 14px; font-weight: 400; color: #333; }
+  .style-b .fab { position: absolute; bottom: 24px; right: 24px; width: 44px; height: 44px; border-radius: 4px; background: #1A1A1A; color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center; }
+
+  /* ===== Style C: 活泼年轻 ===== */
+  .style-c { background: #E8F4FD; }
+  .style-c .phone { background: #F8FAFE; }
+  .style-c .statusbar { background: #6C5CE7; height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 11px; color: rgba(255,255,255,0.7); }
+  .style-c .header { padding: 14px 16px 6px; background: linear-gradient(135deg, #6C5CE7 0%, #A29BFE 100%); display: flex; justify-content: space-between; align-items: center; color: #fff; }
+  .style-c .header-avatar { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .style-c .header-title { font-size: 16px; font-weight: 600; }
+  .style-c .header-sub { font-size: 11px; opacity: 0.7; }
+  .style-c .balance-card { margin: -8px 14px 0; padding: 18px; border-radius: 18px; background: #FFF; box-shadow: 0 4px 20px rgba(108,92,231,0.12); position: relative; z-index: 1; }
+  .style-c .balance-label { font-size: 11px; color: #A29BFE; font-weight: 600; }
+  .style-c .balance-amount { font-size: 30px; font-weight: 800; color: #2D1B69; margin: 2px 0; }
+  .style-c .balance-daily { font-size: 12px; background: #F0ECFE; display: inline-block; padding: 4px 10px; border-radius: 8px; color: #6C5CE7; }
+  .style-c .quick-row { display: flex; gap: 8px; padding: 16px 14px 10px; }
+  .style-c .quick-chip { padding: 10px 14px; border-radius: 14px; background: #F0ECFE; font-size: 12px; font-weight: 600; color: #6C5CE7; }
+  .style-c .txn-list { margin: 8px 14px; }
+  .style-c .txn-date { font-size: 12px; color: #BBB; margin-bottom: 6px; font-weight: 700; }
+  .style-c .txn-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #F2F0FE; }
+  .style-c .txn-icon { width: 40px; height: 40px; border-radius: 14px; background: linear-gradient(135deg, #F0ECFE 0%, #E8E4FE 100%); display: flex; align-items: center; justify-content: center; font-size: 18px; margin-right: 12px; }
+  .style-c .txn-info { flex: 1; }
+  .style-c .txn-name { font-size: 14px; color: #2D1B69; font-weight: 500; }
+  .style-c .txn-time { font-size: 11px; color: #B8B0D8; }
+  .style-c .txn-amount { font-size: 15px; font-weight: 700; color: #6C5CE7; }
+  .style-c .fab { position: absolute; bottom: 20px; right: 20px; width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, #FD79A8 0%, #E84393 100%); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(232,67,147,0.35); }
+
+  .status-icons { display: flex; gap: 6px; font-size: 10px; }
+  .bottom-nav { display: flex; justify-content: space-around; padding: 10px 0 4px; border-top: 1px solid rgba(0,0,0,0.06); position: absolute; bottom: 0; width: 100%; }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; }
+  .nav-icon { font-size: 18px; }
+  .style-a .bottom-nav { background: #FFFAF5; border-color: #F0DCC8; }
+  .style-a .nav-item { color: #C4A88B; }
+  .style-a .nav-item.active { color: #E8894B; }
+  .style-b .bottom-nav { background: #FAFBFC; border-color: #F0F0F0; }
+  .style-b .nav-item { color: #CCC; }
+  .style-b .nav-item.active { color: #1A1A1A; }
+  .style-c .bottom-nav { background: #FFF; border-color: #F2F0FE; }
+  .style-c .nav-item { color: #D0CCE8; }
+  .style-c .nav-item.active { color: #6C5CE7; }
+</style>
+</head>
+<body>
+
+<h1>选择你喜欢的风格</h1>
+<p class="subtitle">点击某个风格后，点"确认选择"即可。放轻松，纯凭感觉选～</p>
+
+<div class="grid">
+  <!-- Style A: 温馨亲切 -->
+  <div class="card style-a" onclick="select(this, 'A')" id="card-a">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="status-icons">🔋 📶</span></div>
+      <div class="header"><div><div class="header-title">我的账本</div><div class="header-sub">📒 日常</div></div><div class="header-avatar">🐱</div></div>
+      <div class="balance-card"><div class="balance-label">本月剩余</div><div class="balance-amount">¥8,420.50</div><div class="balance-daily">日均可用 ¥280</div></div>
+      <div class="quick-row"><div class="quick-chip"><span class="emoji">🍔</span>午餐 25</div><div class="quick-chip"><span class="emoji">🚇</span>地铁 6</div><div class="quick-chip"><span class="emoji">☕</span>咖啡 18</div><div class="quick-chip"><span class="emoji">🛒</span>超市</div></div>
+      <div class="txn-list"><div class="txn-date">今天 · 5月28日</div>
+        <div class="txn-row"><div class="txn-icon">🍜</div><div class="txn-info"><div class="txn-name">兰州拉面</div><div class="txn-time">12:30</div></div><div class="txn-amount">-25.00</div></div>
+        <div class="txn-row"><div class="txn-icon">🚇</div><div class="txn-info"><div class="txn-name">地铁通勤</div><div class="txn-time">08:15</div></div><div class="txn-amount">-6.00</div></div>
+        <div class="txn-row"><div class="txn-icon">💼</div><div class="txn-info"><div class="txn-name"> freelance</div><div class="txn-time">昨天</div></div><div class="txn-amount" style="color:#00B894">+800.00</div></div>
+      </div>
+      <div class="bottom-nav"><div class="nav-item active"><span class="nav-icon">🏠</span>首页</div><div class="nav-item"><span class="nav-icon">📊</span>分析</div><div class="nav-item"><span class="nav-icon">💰</span>预算</div><div class="nav-item"><span class="nav-icon">⚙️</span>设置</div></div>
+      <div class="fab">+</div>
+    </div>
+    <div class="card-label" style="background:#FEF9F0; color:#6B4C2E;">🌅 温馨亲切</div>
+    <div class="card-desc" style="background:#FEF9F0;">暖橙色调 + 大圆角<br>像生活中随手使用的 App<br>柔和、友好、有生活气息</div>
+  </div>
+
+  <!-- Style B: 简约专业 -->
+  <div class="card style-b" onclick="select(this, 'B')" id="card-b">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="status-icons">🔋 📶</span></div>
+      <div class="header"><div><div class="header-title">记账</div><div class="header-sub">DAILY · 日常账本</div></div></div>
+      <div class="balance-card"><div class="balance-label">本月剩余</div><div class="balance-amount">¥8,420.50</div><div class="balance-daily">日均可用 ¥280 · 已用 37%</div></div>
+      <div class="quick-row"><div class="quick-chip">🍔 午餐</div><div class="quick-chip">🚇 地铁</div><div class="quick-chip">☕ 咖啡</div><div class="quick-chip">🛒 超市</div></div>
+      <div class="txn-list"><div class="txn-date">今天 · 5月28日</div>
+        <div class="txn-row"><div class="txn-icon">🍜</div><div class="txn-info"><div class="txn-name">兰州拉面</div><div class="txn-time">12:30</div></div><div class="txn-amount">-25.00</div></div>
+        <div class="txn-row"><div class="txn-icon">🚇</div><div class="txn-info"><div class="txn-name">地铁通勤</div><div class="txn-time">08:15</div></div><div class="txn-amount">-6.00</div></div>
+        <div class="txn-row"><div class="txn-icon">💼</div><div class="txn-info"><div class="txn-name">Freelance</div><div class="txn-time">昨天</div></div><div class="txn-amount">+800.00</div></div>
+      </div>
+      <div class="bottom-nav"><div class="nav-item active"><span class="nav-icon">□</span>首页</div><div class="nav-item"><span class="nav-icon">○</span>分析</div><div class="nav-item"><span class="nav-icon">△</span>预算</div><div class="nav-item"><span class="nav-icon">◇</span>设置</div></div>
+      <div class="fab">+</div>
+    </div>
+    <div class="card-label" style="background:#FAFBFC; color:#1A1A1A;">⬛ 简约专业</div>
+    <div class="card-desc" style="background:#FAFBFC;">黑灰白 + 小圆角<br>克制冷静、留白多<br>像理财工具、效率软件</div>
+  </div>
+
+  <!-- Style C: 活泼年轻 -->
+  <div class="card style-c" onclick="select(this, 'C')" id="card-c">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="status-icons">🔋 📶</span></div>
+      <div class="header"><div><div class="header-title">💰 我的账本</div><div class="header-sub">📒 日常</div></div><div class="header-avatar">😎</div></div>
+      <div class="balance-card"><div class="balance-label">⚡ 本月剩余</div><div class="balance-amount">¥8,420.50</div><div class="balance-daily">🔥 日均可用 ¥280</div></div>
+      <div class="quick-row"><div class="quick-chip">🍔 午餐 25</div><div class="quick-chip">🚇 地铁 6</div><div class="quick-chip">☕ 咖啡 18</div><div class="quick-chip">🛒 超市</div></div>
+      <div class="txn-list"><div class="txn-date">📅 今天 · 5月28日</div>
+        <div class="txn-row"><div class="txn-icon">🍜</div><div class="txn-info"><div class="txn-name">兰州拉面</div><div class="txn-time">12:30</div></div><div class="txn-amount">-25.00</div></div>
+        <div class="txn-row"><div class="txn-icon">🚇</div><div class="txn-info"><div class="txn-name">地铁通勤</div><div class="txn-time">08:15</div></div><div class="txn-amount">-6.00</div></div>
+        <div class="txn-row"><div class="txn-icon">💼</div><div class="txn-info"><div class="txn-name">Freelance</div><div class="txn-time">昨天</div></div><div class="txn-amount" style="color:#00B894">+800.00</div></div>
+      </div>
+      <div class="bottom-nav"><div class="nav-item active"><span class="nav-icon">🏠</span>首页</div><div class="nav-item"><span class="nav-icon">📊</span>分析</div><div class="nav-item"><span class="nav-icon">💰</span>预算</div><div class="nav-item"><span class="nav-icon">⚙️</span>设置</div></div>
+      <div class="fab">+</div>
+    </div>
+    <div class="card-label" style="background:#F8FAFE; color:#6C5CE7;">🎨 活泼年轻</div>
+    <div class="card-desc" style="background:#F8FAFE;">紫色渐变 + 圆润卡片<br>色彩丰富、有活力<br>像游戏化、社交类 App</div>
+  </div>
+</div>
+
+<div class="btn-bar">
+  <button class="btn" onclick="confirmChoice()">确认选择</button>
+  <p style="margin-top:12px; color:#999; font-size:13px;" id="selected-hint">👆 先点击上方的风格卡片</p>
+</div>
+
+<script>
+let selected = null;
+function select(el, style) {
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selected = style;
+  document.getElementById('selected-hint').textContent = '✅ 已选中，点击下方按钮确认';
+}
+function confirmChoice() {
+  if (!selected) { alert('请先点击一个你喜欢的风格哦～'); return; }
+  const names = {A:'温馨亲切', B:'简约专业', C:'活泼年轻'};
+  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:80vh;font-size:20px;color:#333;text-align:center;"><div><div style="font-size:48px;margin-bottom:16px;">🎉</div>已选择：<b>'+names[selected]+'</b><br><p style="font-size:14px;color:#999;margin-top:8px;">可以关闭这个页面回到 Claude Code 了</p></div></div>';
+}
+</script>
+</body>
+</html>

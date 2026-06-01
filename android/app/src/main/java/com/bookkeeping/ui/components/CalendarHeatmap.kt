@@ -3,7 +3,7 @@ package com.bookkeeping.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,15 +46,21 @@ fun CalendarHeatmap(
                         val dayStr = String.format("%s-%02d", month, day)
                         val expense = dayMap[dayStr]?.total ?: 0.0
                         val intensity = if (maxAmount > 0) (expense / maxAmount).toFloat() else 0f
-                        val color = lerpColor(Color(0xFFE8F5E9), Color(0xFF2E7D32), intensity)
+                        val bg = when {
+                            intensity >= 0.75f -> Color(0xFF1A1A1A)
+                            intensity >= 0.5f -> Color(0xFF888888)
+                            intensity >= 0.25f -> Color(0xFFCCCCCC)
+                            intensity > 0f -> Color(0xFFF0F0F0)
+                            else -> Color.Transparent
+                        }
                         Box(
                             modifier = Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
-                                .clip(CircleShape).background(color)
+                                .clip(RoundedCornerShape(4.dp)).background(bg)
                                 .clickable { onDayClick(dayStr) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(day.toString(), fontSize = 10.sp,
-                                color = if (intensity > 0.5f) Color.White else Color.Black)
+                                color = if (intensity >= 0.5f) Color.White else Color.Black)
                         }
                     } else {
                         Spacer(Modifier.weight(1f).aspectRatio(1f))
@@ -64,10 +70,3 @@ fun CalendarHeatmap(
         }
     }
 }
-
-fun lerpColor(c1: Color, c2: Color, f: Float) = Color(
-    red = c1.red + (c2.red - c1.red) * f,
-    green = c1.green + (c2.green - c1.green) * f,
-    blue = c1.blue + (c2.blue - c1.blue) * f,
-    alpha = 1f,
-)

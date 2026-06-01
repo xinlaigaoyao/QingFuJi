@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,10 +24,14 @@ import com.bookkeeping.data.repository.BudgetRepository
 import com.bookkeeping.data.repository.CategoryRepository
 import com.bookkeeping.data.repository.TransactionRepository
 import com.bookkeeping.ui.components.BudgetProgressBar
+import com.bookkeeping.ui.theme.BudgetDanger
+import com.bookkeeping.ui.theme.Income
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,16 +42,23 @@ fun BudgetScreen(db: AppDatabase) {
     val catRepo = remember { CategoryRepository(db) }
     val bookRepo = remember { BookRepository(db) }
 
-    val currentMonth = remember { SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date()) }
+    var currentMonth by remember { mutableStateOf(SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())) }
+    fun navigateMonth(delta: Int): String {
+        val cal = Calendar.getInstance()
+        cal.time = SimpleDateFormat("yyyy-MM", Locale.getDefault()).parse(currentMonth) ?: Date()
+        cal.add(Calendar.MONTH, delta)
+        return SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(cal.time)
+    }
 
     // Book state
     var books by remember { mutableStateOf<List<BookEntity>>(emptyList()) }
     var selectedBook by remember { mutableStateOf<BookEntity?>(null) }
     var bookExpanded by remember { mutableStateOf(false) }
 
-    // Budgets per selected book
-    val budgets by remember(selectedBook) {
-        if (selectedBook != null) budgetRepo.getByBook(selectedBook!!.id, currentMonth)
+    // Budgets per selected book + month
+    val budgets by remember(selectedBook, currentMonth) {
+        val bid = selectedBook?.id
+        if (bid != null) budgetRepo.getByBook(bid, currentMonth)
         else budgetRepo.getByMonth(currentMonth)
     }.collectAsState(initial = emptyList())
 
@@ -63,31 +76,57 @@ fun BudgetScreen(db: AppDatabase) {
         selectedBook = bookRepo.getDefault() ?: books.firstOrNull()
     }
 
-    // Reload expenses when book or month changes
+    // Check if previous month has category budgets to copy
+    var canCopyPrev by remember { mutableStateOf(false) }
     LaunchedEffect(selectedBook, currentMonth) {
         monthlyExpense = txnRepo.getMonthlyExpense(currentMonth)
         val catExp = txnRepo.getCategoryExpenses(currentMonth)
         categoryExpenses = catExp.filter { it.id != null }.associate { it.id!! to it.total }
+        // Check previous month for copy hint
+        val prevMonth = navigateMonth(-1)
+        val prevBudgets = budgetRepo.getAll().filter {
+            it.categoryId != null && it.month == prevMonth
+        }
+        canCopyPrev = prevBudgets.isNotEmpty()
+    }
+
+    fun copyPrevBudgets() {
+        scope.launch {
+            val prevMonth = navigateMonth(-1)
+            val prevBudgets = budgetRepo.getAll().filter {
+                it.categoryId != null && it.month == prevMonth
+            }
+            for (b in prevBudgets) {
+                budgetRepo.upsert(b.copy(id = 0, month = currentMonth))
+            }
+        }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(title = {
-                Box {
-                    Row(
-                        modifier = Modifier.clickable { bookExpanded = true },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${selectedBook?.icon ?: "\uD83D\uDCD2"} ${selectedBook?.name ?: "预算管理"}")
-                        Text(" ▼", fontSize = 12.sp)
-                    }
-                    DropdownMenu(expanded = bookExpanded, onDismissRequest = { bookExpanded = false }) {
-                        books.forEach { book ->
-                            DropdownMenuItem(
-                                text = { Text("${book.icon} ${book.name}") },
-                                onClick = { selectedBook = book; bookExpanded = false },
-                            )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box {
+                        Row(
+                            modifier = Modifier.clickable { bookExpanded = true },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("${selectedBook?.icon ?: "\uD83D\uDCD2"} ${selectedBook?.name ?: "预算管理"}")
+                            Text(" ▼", fontSize = 12.sp)
                         }
+                        DropdownMenu(expanded = bookExpanded, onDismissRequest = { bookExpanded = false }) {
+                            books.forEach { book ->
+                                DropdownMenuItem(
+                                    text = { Text("${book.icon} ${book.name}") },
+                                    onClick = { selectedBook = book; bookExpanded = false },
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { currentMonth = navigateMonth(-1) }) { Text("<") }
+                        Text(currentMonth, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { currentMonth = navigateMonth(1) }) { Text(">") }
                     }
                 }
             })
@@ -99,7 +138,7 @@ fun BudgetScreen(db: AppDatabase) {
         ) {
             // Monthly total budget
             item {
-                val bookBudget = if (selectedBook != null && selectedBook!!.budget > 0) selectedBook!!.budget else null
+                val bookBudget = selectedBook?.budget?.takeIf { it > 0 }
                 val totalBudget = bookBudget ?: budgets.find { it.categoryId == null }?.amount
                 Card {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -117,8 +156,7 @@ fun BudgetScreen(db: AppDatabase) {
                                 if (remaining > 0) "剩余 ¥${String.format("%.0f", remaining)}"
                                 else "已超支 ¥${String.format("%.0f", -remaining)}",
                                 fontSize = 13.sp,
-                                color = if (remaining > 0) MaterialTheme.colorScheme.secondary
-                                        else MaterialTheme.colorScheme.error,
+                                color = if (remaining > 0) Income else BudgetDanger,
                             )
                         } else {
                             Text("未设置预算", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -132,7 +170,7 @@ fun BudgetScreen(db: AppDatabase) {
                 Text("分类预算", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
 
-            items(budgets.filter { it.categoryId != null }) { budget ->
+            items(budgets.filter { it.categoryId != null }, key = { it.id }) { budget ->
                 val cat = cats.find { it.id == budget.categoryId }
                 val catSpent = categoryExpenses[budget.categoryId] ?: 0.0
                 Card {
@@ -156,7 +194,14 @@ fun BudgetScreen(db: AppDatabase) {
                                 }
                             }
                         }
-                        BudgetProgressBar("", catSpent, budget.amount)
+                        BudgetProgressBar("已用 ¥${String.format("%.0f", catSpent)} / 预算 ¥${String.format("%.0f", budget.amount)}", catSpent, budget.amount)
+                        val catRemaining = budget.amount - catSpent
+                        Text(
+                            if (catRemaining > 0) "剩余 ¥${String.format("%.0f", catRemaining)}"
+                            else "已超支 ¥${String.format("%.0f", -catRemaining)}",
+                            fontSize = 13.sp,
+                            color = if (catRemaining > 0) Income else BudgetDanger,
+                        )
                         if (catSpent > budget.amount) {
                             val suggested = String.format("%.0f", catSpent * 1.1)
                             Text(
@@ -166,6 +211,16 @@ fun BudgetScreen(db: AppDatabase) {
                             )
                         }
                     }
+                }
+            }
+
+            // Copy previous month budgets
+            if (canCopyPrev && budgets.filter { it.categoryId != null }.isEmpty()) {
+                item {
+                    OutlinedButton(
+                        onClick = { copyPrevBudgets() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("📋 复制上月分类预算") }
                 }
             }
 
@@ -230,31 +285,32 @@ fun BudgetScreen(db: AppDatabase) {
         var selectedCat by remember {
             mutableStateOf<CategoryEntity?>(cats.find { it.id == editCatId })
         }
-        var catExpanded by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showCatDialog = false },
             title = { Text(if (editCatId != null) "编辑分类预算" else "添加分类预算") },
             text = {
-                Column {
+                Column(
+                    modifier = Modifier.heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     if (editCatId == null) {
-                        Box {
-                            OutlinedTextField(
-                                value = selectedCat?.let { "${it.icon} ${it.name}" } ?: "选择分类",
-                                onValueChange = {},
-                                readOnly = true,
-                                modifier = Modifier.fillMaxWidth().clickable { catExpanded = true },
-                            )
-                            DropdownMenu(
-                                expanded = catExpanded,
-                                onDismissRequest = { catExpanded = false }
+                        Text("选择分类", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(4.dp))
+                        cats.forEach { cat ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedCat = cat }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                cats.forEach { cat ->
-                                    DropdownMenuItem(
-                                        text = { Text("${cat.icon} ${cat.name}") },
-                                        onClick = { selectedCat = cat; catExpanded = false },
-                                    )
-                                }
+                                RadioButton(
+                                    selected = selectedCat?.id == cat.id,
+                                    onClick = { selectedCat = cat },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("${cat.icon} ${cat.name}")
                             }
                         }
                         Spacer(Modifier.height(8.dp))

@@ -6,7 +6,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -31,13 +34,29 @@ fun AppNavigation(db: AppDatabase) {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = Color.White,
+                tonalElevation = 0.dp,
+            ) {
                 val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
                 bottomNavItems.forEach { screen ->
+                    val selected = currentRoute == screen.route
                     NavigationBarItem(
-                        icon = { Icon(screen.icon, contentDescription = screen.label) },
-                        label = { Text(screen.label) },
-                        selected = currentRoute == screen.route,
+                        icon = {
+                            Icon(
+                                screen.icon,
+                                contentDescription = screen.label,
+                                tint = if (selected) Color(0xFF1A1A1A) else Color(0xFFCCCCCC),
+                            )
+                        },
+                        label = {
+                            Text(
+                                screen.label,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) Color(0xFF1A1A1A) else Color(0xFFCCCCCC),
+                            )
+                        },
+                        selected = selected,
                         onClick = {
                             if (currentRoute != screen.route) {
                                 navController.navigate(screen.route) {
@@ -47,6 +66,9 @@ fun AppNavigation(db: AppDatabase) {
                                 }
                             }
                         },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = Color.Transparent,
+                        ),
                     )
                 }
             }
@@ -57,7 +79,12 @@ fun AppNavigation(db: AppDatabase) {
             startDestination = Screen.Home.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(Screen.Home.route) { HomeScreen(db = db) }
+            composable(Screen.Home.route) {
+                HomeScreen(
+                    db = db,
+                    onNavigateToAccounts = { navController.navigate("accounts") },
+                )
+            }
             composable(Screen.Analysis.route) { AnalysisScreen(db = db) }
             composable(Screen.Budget.route) { BudgetScreen(db = db) }
             composable(Screen.Profile.route) {

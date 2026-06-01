@@ -8,6 +8,7 @@ import com.bookkeeping.data.model.DailyExpense
 import com.bookkeeping.service.NotificationHelper
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -33,11 +34,14 @@ class TransactionRepository(private val db: AppDatabase) {
 
     suspend fun update(txn: TransactionEntity) = db.transactionDao().update(txn)
     suspend fun delete(txn: TransactionEntity) = db.transactionDao().delete(txn)
+    suspend fun insertRaw(txn: TransactionEntity) = db.transactionDao().insert(txn)
     suspend fun getById(id: Long) = db.transactionDao().getById(id)
 
     suspend fun getMonthlyExpense(month: String) = db.transactionDao().getMonthlyExpense(month)
+    suspend fun getMonthlyExpenseByBook(bookId: Long, month: String) = db.transactionDao().getMonthlyExpenseByBook(bookId, month)
     suspend fun getMonthlyIncome(month: String) = db.transactionDao().getMonthlyIncome(month)
     suspend fun getCategoryExpenses(month: String) = db.transactionDao().getCategoryExpenses(month)
+    suspend fun getCategoryIncomes(month: String) = db.transactionDao().getCategoryIncomes(month)
     suspend fun getDailyExpenses(month: String) = db.transactionDao().getDailyExpenses(month)
     suspend fun hasTodayRecord() = db.transactionDao().hasTodayRecord()
     suspend fun search(catId: Long?, kw: String?, min: Double?, max: Double?) =
@@ -55,6 +59,27 @@ class TransactionRepository(private val db: AppDatabase) {
     suspend fun getWeeklyExpenses(start: String, end: String) = db.transactionDao().getWeeklyExpenses(start, end)
     suspend fun getYearlyExpense(year: String) = db.transactionDao().getYearlyExpense(year)
     suspend fun getMerchantStats(catId: Long) = db.transactionDao().getMerchantStats(catId)
+    suspend fun getTopMerchants() = db.transactionDao().getTopMerchants()
+
+    suspend fun getAssetTrend(months: Int = 6): List<Pair<String, Double>> {
+        val sdf = SimpleDateFormat("yyyy-MM", Locale.getDefault())
+        val cal = Calendar.getInstance()
+        // Sum initial account balances
+        var base = 0.0
+        val accounts = db.accountDao().getAll().first()
+        for (acc in accounts) { base += acc.balance }
+        val result = mutableListOf<Pair<String, Double>>()
+        for (i in months - 1 downTo 0) {
+            cal.time = Date()
+            cal.add(Calendar.MONTH, -i)
+            val month = sdf.format(cal.time)
+            val income = db.transactionDao().getMonthlyIncome(month)
+            val expense = db.transactionDao().getMonthlyExpense(month)
+            base += income - expense
+            result.add(Pair(month, base))
+        }
+        return result
+    }
 
     suspend fun reclassify(txnId: Long, newCatId: Long) {
         val txn = db.transactionDao().getById(txnId) ?: return

@@ -1,11 +1,14 @@
 package com.bookkeeping.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,7 +42,7 @@ fun BookManageScreen(db: AppDatabase) {
     suspend fun reload() {
         books = repo.getAll().first()
         val map = mutableMapOf<Long, Double>()
-        for (book in books) { map[book.id] = txnRepo.getMonthlyExpense(currentMonth) }
+        for (book in books) { map[book.id] = txnRepo.getMonthlyExpenseByBook(book.id, currentMonth) }
         bookExpenses = map
     }
 
@@ -58,7 +61,7 @@ fun BookManageScreen(db: AppDatabase) {
         }
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).padding(16.dp)) {
-            items(books) { book ->
+            items(books, key = { it.id }) { book ->
                 val expense = bookExpenses[book.id] ?: 0.0
                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(
@@ -66,11 +69,18 @@ fun BookManageScreen(db: AppDatabase) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column {
-                            Row {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${book.icon} ${book.name}", fontWeight = FontWeight.Medium, fontSize = 16.sp)
                                 if (book.isDefault) {
                                     Spacer(Modifier.width(8.dp))
-                                    AssistChip(onClick = {}, label = { Text("默认") })
+                                    Text(
+                                        "默认",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
                                 }
                             }
                             Text("预算: ¥${String.format("%.0f", book.budget)}/月", fontSize = 13.sp,

@@ -59,7 +59,7 @@ fun AccountManageScreen(db: AppDatabase) {
         }
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).padding(16.dp)) {
-            items(accounts) { acc ->
+            items(accounts, key = { it.id }) { acc ->
                 val balance = balances[acc.id] ?: 0.0
                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(

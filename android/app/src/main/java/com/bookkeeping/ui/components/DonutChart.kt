@@ -18,9 +18,9 @@ import androidx.compose.ui.unit.sp
 import com.bookkeeping.data.model.CategoryExpense
 
 val ChartColors = listOf(
-    Color(0xFF0984E3), Color(0xFF00B894), Color(0xFFFDCB6E), Color(0xFFE17055),
-    Color(0xFF6C5CE7), Color(0xFFA29BFE), Color(0xFFFD79A8), Color(0xFF636E72),
-    Color(0xFF74B9FF), Color(0xFF55EFC4), Color(0xFFFF7675), Color(0xFF81ECEC),
+    Color(0xFF1A1A1A), Color(0xFF444444), Color(0xFF666666), Color(0xFF888888),
+    Color(0xFFAAAAAA), Color(0xFFBBBBBB), Color(0xFFCCCCCC), Color(0xFFDDDDDD),
+    Color(0xFF999999), Color(0xFF777777), Color(0xFF555555), Color(0xFF333333),
 )
 
 @Composable

@@ -22,6 +22,9 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile private var INSTANCE: AppDatabase? = null
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
+                // NOTE: fallbackToDestructiveMigration clears ALL data on version bump.
+                // Before incrementing version, ensure user exports backup via ProfileScreen.
+                // Or write a proper Migration object for the schema change.
                 Room.databaseBuilder(context, AppDatabase::class.java, "bookkeeping.db")
                     .fallbackToDestructiveMigration()
                     .build().also { INSTANCE = it }

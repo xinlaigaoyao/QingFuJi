@@ -3,6 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:name=".App"
@@ -34,10 +35,11 @@
 
         <activity android:name=".ui.quick.QuickAddActivity"
             android:theme="@style/Theme.Material3.Light.NoActionBar"
-            android:excludeFromRecents="true" />
+            android:excludeFromRecents="true"
+            android:exported="false" />
 
         <service android:name=".ui.quick.QuickAddTileService"
-            android:icon="@android:drawable/ic_input_add"
+            android:icon="@drawable/ic_tile_add"
             android:label="记账"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
@@ -55,7 +57,6 @@
             </intent-filter>
         </service>
 
-        <!-- FloatingBallService (accessibility) reserved — enable later
         <service android:name=".service.FloatingBallService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
@@ -65,6 +66,5 @@
             <meta-data android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_config" />
         </service>
-        -->
     </application>
 </manifest>
